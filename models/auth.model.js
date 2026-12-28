@@ -13,6 +13,8 @@ export const checkExistingUser = async (userName, userEmail) => await usersColle
     ] 
 })
 
+export const findUserByEmail = async (userEmail) => await usersCollections.findOne({ userEmail: userEmail })
+
 // Register user
 export const registerNewUser = async (userName, userEmail, hashedPassword, userRole) => await usersCollections.create({
     userName: userName,
@@ -23,6 +25,6 @@ export const registerNewUser = async (userName, userEmail, hashedPassword, userR
 
 export const updateUserPassword = async (userId, newHashedPassword) => await usersCollections.findByIdAndUpdate(userId, {
     userPassword: newHashedPassword
-}, { new: true })
+}, { new: true }).select("-userPassword")
 
-export const fetchAllRegisteredUsers = async() => await usersCollections.find()
+export const fetchAllRegisteredUsers = async () => await usersCollections.find().select("-userPassword")

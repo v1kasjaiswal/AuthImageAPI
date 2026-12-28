@@ -12,10 +12,34 @@ export const welcomeAuth = (req, res) => {
 export const registerUser = async (req, res) => {
     try {
         // Get Information from frontend using req.body
-        const { userName, userEmail, userPassword, userRole } = req.body;
+        const { userName, userEmail, userPassword, userRole } = req.body || {};
+
+        if (!userName || !userEmail || !userPassword) {
+            return res.status(400).json({
+                status: 400,
+                message: "Username, Email, and Password are Required!"
+            })
+        }
+
+        if (userRole && !["User", "Admin"].includes(userRole)) {
+            return res.status(400).json({
+                status: 400,
+                message: "userRole must be either 'User' or 'Admin'"
+            })
+        }
+
+        if (userPassword.length < 8) {
+            return res.status(400).json({
+                status: 400,
+                message: "A Password must be atleast 8 Chars Long"
+            })
+        }
+
+        const normalizedUserName = userName.trim().toLowerCase();
+        const normalizedUserEmail = userEmail.trim().toLowerCase();
 
         // Checking wether user already exists or not
-        const existingUser = await modelHandlers.checkExistingUser(userName, userEmail);
+        const existingUser = await modelHandlers.checkExistingUser(normalizedUserName, normalizedUserEmail);
 
         if (existingUser) {
             return res.status(409).json({
@@ -24,20 +48,13 @@ export const registerUser = async (req, res) => {
             })
         }
 
-        if (userPassword.length < 8) {
-            return res.status(409).json({
-                status: 409,
-                message: "A Password must be atleast 8 Chars Long"
-            })
-        }
-
         const hashedPassword = await guardian.generateHashedPassword(userPassword)
 
-        const newUser = await modelHandlers.registerNewUser(userName, userEmail, hashedPassword, userRole);
+        const newUser = await modelHandlers.registerNewUser(normalizedUserName, normalizedUserEmail, hashedPassword, userRole);
 
         if (newUser) {
-            res.status(200).json({
-                status: 200,
+            res.status(201).json({
+                status: 201,
                 message: "User Registered Successfully!"
             })
         }
@@ -51,7 +68,7 @@ export const registerUser = async (req, res) => {
     catch (err) {
         res.status(500).json({
             status: 500,
-            message: "Error: Something went Wrong!"+err
+            message: "Error: Something went Wrong!"
         })
     }
 }
@@ -75,7 +92,7 @@ export const fetchAllRegisteredUsers = async (req, res) => {
     catch (err) {
         res.status(500).json({
             status: 500,
-            message: "Error: Something went Wrong!"+err
+            message: "Error: Something went Wrong!"
         })
     }
 }
@@ -83,23 +100,30 @@ export const fetchAllRegisteredUsers = async (req, res) => {
 // Login user
 export const loginUser = async (req, res) => {
     try {
-        const { userEmail, userPassword } = req.body;
+        const { userEmail, userPassword } = req.body || {};
 
-        const existingUser = await modelHandlers.checkExistingUser("$$$", userEmail);
+        if (!userEmail || !userPassword) {
+            return res.status(400).json({
+                status: 400,
+                message: "Email and Password are Required!"
+            })
+        }
+
+        const existingUser = await modelHandlers.findUserByEmail(userEmail.trim().toLowerCase());
 
         if (!existingUser) {
-            return res.status(404).json({
-                status: 404,
-                message: "No User with this Email Exists or Invalid Email!"
+            return res.status(401).json({
+                status: 401,
+                message: "Invalid Email or Password Credentials!"
             })
         }
 
         const isPasswordValid = await guardian.isPasswordValid(userPassword, existingUser.userPassword);
 
         if (!isPasswordValid) {
-            return res.status(404).json({
-                status: 404,
-                message: "Invalid Password Credentials!"
+            return res.status(401).json({
+                status: 401,
+                message: "Invalid Email or Password Credentials!"
             })
         }
 
@@ -131,7 +155,7 @@ export const changePassword = async (req, res) => {
         // Already LoggedIn user
         const userId = req.userInfo.userId;
 
-        const { oldPassword, newPassword } = req.body;
+        const { oldPassword, newPassword } = req.body || {};
 
         if (!oldPassword || !newPassword) {
             return res.status(400).json({
@@ -140,9 +164,7 @@ export const changePassword = async (req, res) => {
             })
         }
 
-        console.log(oldPassword, newPassword)
-
-        const existingUser =  await modelHandlers.checkExistingUser("$$$", req.userInfo.userEmail);
+        const existingUser = await modelHandlers.findUserByEmail(req.userInfo.userEmail);
 
         if (!existingUser) {
             return res.status(403).json({
@@ -151,11 +173,7 @@ export const changePassword = async (req, res) => {
             })
         }
 
-        console.log(existingUser)
-
         const isOldPasswordValid = await guardian.isPasswordValid(oldPassword, existingUser.userPassword)
-
-        console.log(isOldPasswordValid)
 
         if (!isOldPasswordValid) {
             return res.status(401).json({
@@ -187,7 +205,7 @@ export const changePassword = async (req, res) => {
         if (!updatedUserData) {
             return res.status(500).json({
                 status: 500,
-                message: "Error: Something went Wrong!"+"eeee"
+                message: "Error: Something went Wrong!"
             })
         }
 
@@ -200,7 +218,7 @@ export const changePassword = async (req, res) => {
     catch (err) {
         res.status(500).json({
             status: 500,
-            message: "Error: Something went Wrong!"+err
+            message: "Error: Something went Wrong!"
         })
     }
 }
@@ -213,7 +231,7 @@ export const routeToAdmin = (req, res) => {
 }
 
 export const invalidPageHandler = (req, res) => {
-    res.status(400).json({
+    res.status(404).json({
         status: 404,
         message: "Error: Requested Page Not Found!"
     })

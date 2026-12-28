@@ -9,7 +9,7 @@ const imageRouter = express.Router();
 
 imageRouter.post("/upload", authMiddleware, adminMiddleware, imageMiddleware.single("image"), imageControllers.uploadImage);
 
-imageRouter.get("/remove/:imageId", authMiddleware, adminMiddleware, imageControllers.deleteImage);
+imageRouter.delete("/remove/:imageId", authMiddleware, adminMiddleware, imageControllers.deleteImage);
 
 imageRouter.use(invalidPageHandler);
 

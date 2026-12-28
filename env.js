@@ -22,7 +22,8 @@ try{
     })
 }
 catch (err) {
-    console.log(`Error: ${err}`)
+    console.error(`Environment Validation Error: ${err}`);
+    process.exit(1);
 }
 
 export default essentialCredentials;

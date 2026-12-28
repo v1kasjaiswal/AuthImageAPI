@@ -22,9 +22,9 @@ const authMiddleware = (req, res, next) => {
         next();
     }
     catch (err) {
-        res.status(500).json({
-            status: 500,
-            message: "Error: Something went Wrong!"+err
+        return res.status(401).json({
+            status: 401,
+            message: "Invalid or Expired Token!"
         })
     }
 }

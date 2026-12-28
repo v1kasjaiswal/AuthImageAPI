@@ -3,29 +3,31 @@ import * as imageModelHandlers from "../models/image.model.js";
 import fs from "fs/promises";
 
 export const uploadImage = async (req, res) => {
+    let uploadedPublicId = null;
+
     try {
         // Check if file is present in req object or not
         if (!req.file) {
             return res.status(400).json({
                 status: 400,
-                message: "Error: File Required, Please uplaod an Image"
+                message: "Error: File Required, Please upload an Image"
             })
         }
 
         const { imageUrl, imageId } = await uploadImageToCloudinary(req.file);
+        uploadedPublicId = imageId;
 
         // Store the image URL and Public Id on the database
         const newImage = await imageModelHandlers.uploadNewImage(imageUrl, imageId, req.userInfo.userId);
 
         if (!newImage) {
+            await deleteImageFromCloudinary(uploadedPublicId).catch(() => {});
             return res.status(500).json({
                 status: 500,
                 message: "Error: Something went Wrong! While uploading Image",
             })
         }
 
-        await fs.unlink(req.file.path)
-        
         res.status(201).json({
             status: 201,
             message: "Image Uploaded on the Cloud Successfully!",
@@ -33,18 +35,26 @@ export const uploadImage = async (req, res) => {
         })
     }
     catch (err) {
+        if (uploadedPublicId) {
+            await deleteImageFromCloudinary(uploadedPublicId).catch(() => {});
+        }
         res.status(500).json({
             status: 500,
             message: "Error: Something went Wrong!"
         })
     }
+    finally {
+        if (req.file?.path) {
+            await fs.unlink(req.file.path).catch(() => {});
+        }
+    }
 }
 
 export const fetchImages = async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1
+        const page = Math.max(1, parseInt(req.query.page, 10) || 1);
 
-        const limit = parseInt(req.query.limit) || 2
+        const limit = Math.max(1, parseInt(req.query.limit, 10) || 2);
 
         const skip = (page - 1) * limit
 
@@ -63,7 +73,7 @@ export const fetchImages = async (req, res) => {
         if (uploadedImages.length === 0) {
             return res.status(404).json({
                 status: 404,
-                message: "No Images are Uploded"
+                message: "No Images are Uploaded"
             })
         }
 
@@ -89,21 +99,14 @@ export const deleteImage = async (req, res) => {
 
         const currentImage = await imageModelHandlers.fetchRequestedImageId(imageId);
 
-        if (!currentImage) {
+        if (!currentImage || !currentImage.imageId) {
             return res.status(404).json({
                 status: 404,
                 message: "Requested Image Id is Not Present or it is Invalid"
             })
         }
 
-        if (!currentImage.imageId) {
-            return res.status(404).json({
-                status: 404,
-                message: "Requested Image Id is Not Present or it is Invalid"
-            })
-        }
-
-        if (req.userInfo.userId !== currentImage.uploadedBy._id.toString("hex")) {
+        if (req.userInfo.userId !== currentImage.uploadedBy.toString()) {
             return res.status(403).json({
                 status: 403,
                 message: "Only Respective Admin Uploaded the Image has the Authorization to Delete it"
@@ -112,7 +115,14 @@ export const deleteImage = async (req, res) => {
 
         const deletedImage = await deleteImageFromCloudinary(currentImage.imageId);
 
-        if (!deletedImage) {
+        if (!deletedImage || deletedImage.result === "not found") {
+            return res.status(404).json({
+                status: 404,
+                message: "Requested Image Not Found on Cloud Storage!"
+            })
+        }
+
+        if (deletedImage.result !== "ok") {
             return res.status(500).json({
                 status: 500,
                 message: "Error: Something went Wrong while deleting Images!"
@@ -136,7 +146,7 @@ export const deleteImage = async (req, res) => {
     catch (err) {
         res.status(500).json({
             status: 500,
-            message: "Error: Something went Wrong!"+err
+            message: "Error: Something went Wrong!"
         })
     }
 }
